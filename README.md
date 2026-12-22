@@ -24,7 +24,7 @@ Select a source-backed chart mark to narrow the analysis, or use Filter data. Cl
 
 The assistant streams local replies with inline evidence. Try “top 3 products by revenue”, “total revenue where region = Delhi”, or follow a calculation with “now by product”. Say “filter to Delhi”, “remove duplicates”, or “pin this” to review a workspace action. Search is available in the assistant header.
 
-The Insights page now starts an on-device review with the open Qwen2.5 0.5B model after profiling. The model recommends a chart, a caveat and a follow-up from locally verified findings. Its weights download on first use and are cached by the browser. Inference may be slow or unavailable on devices without sufficient memory or WebGPU; calculated findings still work. No spreadsheet-derived text is sent to the model host during inference. This is an experimental branch, and generated explanations should be checked against the displayed SQL and charts.
+The Insights page automatically requests an OpenAI review after profiling. It recommends a chart, a caveat and a follow-up from locally verified findings. Set `OPENAI_API_KEY` as a Vercel server-side environment variable for the Preview environment. Visitors do not need a key. Column names and finding summaries are sent to OpenAI; raw spreadsheet rows stay in the browser. If the service is not configured or unavailable, calculated findings still work. Generated explanations should be checked against the displayed SQL and charts.
 
 ## Architecture
 
