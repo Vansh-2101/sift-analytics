@@ -2,6 +2,7 @@ import { expect,test, type Page } from '@playwright/test'
 import { fixture } from '../src/fixtures'
 import { classify, infer } from '../src/model'
 import * as XLSX from 'xlsx'
+import { readFile } from 'node:fs/promises'
 
 async function engine<T>(page:Page,request:unknown):Promise<T>{
   return page.evaluate(async req=>{
@@ -17,6 +18,18 @@ test('type inference and dataset signatures',()=>{
   expect(classify(['employee_id','department','salary'].map(name=>({name,kind:'Text'}))).family).toBe('HR')
 })
 test.beforeEach(async({page})=>{await page.goto('/?test')})
+test('groups sparse multi-month orders by month',async({page})=>{
+  const csv=await readFile('data/sift-insight-test.csv','utf8')
+  const result=await page.evaluate(async text=>{
+    const file=new File([text],'sift-insight-test.csv')
+    return (window as unknown as {siftTest:(req:unknown)=>Promise<import('../src/model').Profile>}).siftTest({type:'load',file})
+  },csv)
+  expect(result.rows).toBe(36)
+  const trend=result.findings.find(f=>f.id==='trend')
+  expect(trend?.method).toContain('calendar month')
+  expect(trend?.rows.map(r=>r.value)).toEqual([1305,1470,1665])
+  expect(trend?.title).not.toContain('fell 50%')
+})
 test('uses the actual workbook header and CTC for placement insights',async({page})=>{
   const book=XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([

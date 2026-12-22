@@ -27,7 +27,7 @@ export async function plan(query:Query, columns:Column[], count:number, duplicat
     const grainRows = await query('SELECT date_diff(\'day\', min('+ts+'), max('+ts+')) AS days, count(DISTINCT '+ts+') AS active_days FROM dataset')
     const span = numeric(grainRows[0]?.days)
     const coverage = numeric(grainRows[0]?.active_days)/(span+1)
-    const grain = span>=90 && (coverage<.75 || span>730) ? 'month' : 'day'
+    const grain = span>=60 && (coverage<.6 || span>730) ? 'month' : 'day'
     const sql = "SELECT strftime(date_trunc('"+grain+"', "+ts+"), '"+(grain==='month'?'%Y-%m':'%Y-%m-%d')+"') AS period, round("+aggregate+"("+amount+"), 2) AS value FROM dataset WHERE "+ts+" IS NOT NULL AND "+amount+" IS NOT NULL GROUP BY 1 ORDER BY 1 LIMIT 1000"
     const rows = await query(sql)
     const last = rows.at(-1)
