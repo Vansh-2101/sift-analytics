@@ -6,13 +6,13 @@ import { histogramSql } from './chart-lab'
 export type Query = (sql:string)=>Promise<Row[]>
 const numeric = (x:unknown) => Number(x ?? 0)
 const formatFor = (column:Column) => moneyColumn(column.name) ? 'money' as const : undefined
-const looksLikeId = (c:Column) => /(^id$|_id$|\bid\b|^index$)/i.test(c.name)
+const looksLikeId = (c:Column) => /(^id$|_id$|\bid\b|^index$|^sl\.?\s*no\.?$|^reg\.?\s*no\.?$|contact|phone|mobile)/i.test(c.name)
 
 export async function plan(query:Query, columns:Column[], count:number, duplicates:number, onPartial:()=>void=()=>{}, onFinding?:(finding:Finding)=>void):Promise<Finding[]> {
   const results:Finding[]=[]
   if(!count) return results
   const numbers = columns.filter(c=>c.kind==='Number' && !looksLikeId(c))
-  const primary = numbers.find(c=>/revenue|salary|visits|debit|satisfaction|score|sales|stock/i.test(c.name)) ?? numbers[0]
+  const primary = numbers.find(c=>/revenue|salary|visits|debit|satisfaction|score|sales|stock|ctc|package|stipend/i.test(c.name)) ?? numbers.find(c=>!/^(column\d+|be total)$/i.test(c.name))
   const date = columns.find(c=>c.kind==='Date')
   const category = columns.find(c=>c.kind==='Text' && c.distinct>=2 && c.distinct<=50 && !looksLikeId(c))
   const amount = primary ? numberExpr(primary.name) : '1'

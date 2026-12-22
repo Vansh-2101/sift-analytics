@@ -145,7 +145,14 @@ async function load(req:Extract<Request,{type:'load'|'sample'}>){
       const bounds=utils.decode_range(ws['!fullref']??ws['!ref']!)
       sampled=bounds.e.r-bounds.s.r>ROW_LIMIT
       if(bounds.e.c-bounds.s.c+1>COLUMN_LIMIT) error('This sheet has more than 240 columns.')
-      const csv=utils.sheet_to_csv(ws,{dateNF:'yyyy-mm-dd',blankrows:false})
+      const grid=utils.sheet_to_json<(string|number|null)[]>(ws,{header:1,defval:'',raw:false})
+      const headerIndex=grid.slice(0,12).findIndex(row=>{
+        const cells=row.map(value=>String(value??'').trim()).filter(Boolean)
+        return cells.length>=3 && cells.some(value=>/^(sl\.?\s*no\.?|company name|recruitment team visited|reg\.?\s*no\.?)/i.test(value))
+      })
+      const csv=headerIndex>=0
+        ? utils.sheet_to_csv(utils.aoa_to_sheet(grid.slice(headerIndex).filter((row,index)=>index===0||!row.some(value=>String(value).includes('#ERROR!')))),{dateNF:'yyyy-mm-dd',blankrows:false})
+        : utils.sheet_to_csv(ws,{dateNF:'yyyy-mm-dd',blankrows:false})
       await ingest(csv,sampled)
       workbook=book
       currentFile=file
