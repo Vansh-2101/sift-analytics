@@ -24,6 +24,8 @@ Select a source-backed chart mark to narrow the analysis, or use Filter data. Cl
 
 The assistant streams local replies with inline evidence. Try “top 3 products by revenue”, “total revenue where region = Delhi”, or follow a calculation with “now by product”. Say “filter to Delhi”, “remove duplicates”, or “pin this” to review a workspace action. Search is available in the assistant header.
 
+The Insights page now starts an on-device review with the open Qwen2.5 0.5B model after profiling. The model recommends a chart, a caveat and a follow-up from locally verified findings. Its weights download on first use and are cached by the browser. Inference may be slow or unavailable on devices without sufficient memory or WebGPU; calculated findings still work. No spreadsheet-derived text is sent to the model host during inference. This is an experimental branch, and generated explanations should be checked against the displayed SQL and charts.
+
 ## Architecture
 
 ```mermaid

@@ -1,6 +1,7 @@
 import { expect,test, type Page } from '@playwright/test'
 import { fixture } from '../src/fixtures'
 import { classify, infer } from '../src/model'
+import * as XLSX from 'xlsx'
 
 async function engine<T>(page:Page,request:unknown):Promise<T>{
   return page.evaluate(async req=>{
@@ -16,6 +17,29 @@ test('type inference and dataset signatures',()=>{
   expect(classify(['employee_id','department','salary'].map(name=>({name,kind:'Text'}))).family).toBe('HR')
 })
 test.beforeEach(async({page})=>{await page.goto('/?test')})
+test('uses the actual workbook header and CTC for placement insights',async({page})=>{
+  const book=XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([
+    ['CAMPUS PLACEMENTS - 2025-2026'],
+    ['Stream','','','Computer'],
+    ['Sl.no.','Recruitment Team Visited','Type','CTC(Lakhs per annum)'],
+    ['','','','#ERROR!'],
+    [1,'Deloitte','P',1200000],
+    [2,'Fischer Jordan','P+I',2478000],
+    [3,'Goldman Sachs','P+I',3000000],
+  ]),'Full Stats')
+  const bytes=Array.from(new Uint8Array(XLSX.write(book,{type:'array',bookType:'xlsx'})))
+  const result=await page.evaluate(async data=>{
+    const file=new File([new Uint8Array(data)],'Placements.xlsx')
+    return (window as unknown as {siftTest:(req:unknown)=>Promise<import('../src/model').Profile>}).siftTest({type:'load',file})
+  },bytes)
+  expect(result.rows).toBe(3)
+  expect(result.columns.map(c=>c.name)).toContain('CTC(Lakhs per annum)')
+  expect(result.columns.map(c=>c.name)).not.toContain('column01')
+  const titles=result.findings.map(f=>f.title).join(' ')
+  expect(titles).toMatch(/CTC/)
+  expect(titles).not.toMatch(/median CAMPUS PLACEMENTS|₹3,813/)
+})
 test('classifies fixtures, chooses relevant analyses, and ignores planted noise',async({page})=>{
   const sales=await engine<import('../src/model').Profile>(page,{type:'sample',sample:'sales'})
   expect(sales.rows).toBe(1536)
