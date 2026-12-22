@@ -36,6 +36,8 @@ test('uses the actual workbook header and CTC for placement insights',async({pag
   expect(result.rows).toBe(3)
   expect(result.columns.map(c=>c.name)).toContain('CTC(Lakhs per annum)')
   expect(result.columns.map(c=>c.name)).not.toContain('column01')
+  expect(result.kpis.map(k=>k.title)).toContain('Average CTC(Lakhs per annum)')
+  expect(result.kpis.map(k=>k.title)).not.toContain('Average Sl.no.')
   const titles=result.findings.map(f=>f.title).join(' ')
   expect(titles).toMatch(/CTC/)
   expect(titles).not.toMatch(/median CAMPUS PLACEMENTS|₹3,813/)

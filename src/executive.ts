@@ -27,7 +27,9 @@ function catalog(family:Family, columns:Column[]){
     Grades:/^(grade|score|marks)$/,
     Other:/$^/,
   }[family]
-  const measure=numeric(preferred)??columns.find(c=>c.kind==='Number'&&!/(^id$|_id$|^noise$)/.test(names(c)))
+  const measure=numeric(preferred)
+    ?? numeric(/^(ctc|package|annual_package|stipend|salary|revenue|amount)(_|\b|\()/)
+    ?? columns.find(c=>c.kind==='Number'&&!/(^id$|_id$|^noise$|^sl_?no\.?$|^reg_?no\.?$|contact|phone|mobile|^column\d+$|^be_total$)/.test(names(c)))
   const date=columns.find(c=>c.kind==='Date')
   const group=find(/^(region|state|department|team|channel|merchant|category|subject|warehouse|product)$/,'Text')
     ?? columns.find(c=>c.kind==='Text' && c.distinct>=2 && c.distinct<=32 && !/id$|name$|comment|feedback/.test(names(c)))

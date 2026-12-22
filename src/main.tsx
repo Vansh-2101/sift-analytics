@@ -82,7 +82,7 @@ function App(){
     if(!profile)return
     let active=true
     setAiReview('');setAiReviewError('');setAiReviewBusy(true)
-    void localInsightReview(profile).then(result=>{if(active)setAiReview(result)}).catch(()=>{if(active)setAiReviewError('Local AI could not run on this device. Verified charts and findings remain available.')}).finally(()=>{if(active)setAiReviewBusy(false)})
+    void localInsightReview(profile).then(result=>{if(active)setAiReview(result)}).catch(error=>{if(active)setAiReviewError('Local AI could not run: '+String(error).slice(0,240))}).finally(()=>{if(active)setAiReviewBusy(false)})
     return()=>{active=false}
   },[profile?.name,profile?.sheet,profile?.rows,profile?.filters])
   async function reviewInsights(){
