@@ -10,7 +10,7 @@ import './studio.css'
 import { run } from './engine'
 import { type Profile, type Finding, type Request, type Kpi, type Progress, families, fmt, label } from './model'
 import { answer, glossary, streamAnswer } from './assistant'
-import { hostedInsightReview } from './hosted-ai'
+import { hostedInsightReview, type InsightPlan } from './hosted-ai'
 import { type Question } from './question-plan'
 import { AssistantStudio, turnScope, type ChatTurn } from './assistant-studio'
 import { Empty, FindingCard, IconButton } from './components'
@@ -60,6 +60,7 @@ function App(){
   const [guide,setGuide]=useState(0)
   const [command,setCommand]=useState('')
   const [aiReview,setAiReview]=useState('')
+  const [aiPlan,setAiPlan]=useState<InsightPlan>()
   const [aiReviewBusy,setAiReviewBusy]=useState(false)
   const [aiReviewError,setAiReviewError]=useState('')
   const [pins,setPins]=useState<BoardPin[]>([])
@@ -81,8 +82,8 @@ function App(){
     if(!profile)return
     let active=true
     const controller=new AbortController()
-    setAiReview('');setAiReviewError('');setAiReviewBusy(true)
-    void hostedInsightReview(profile,controller.signal).then(result=>{if(active)setAiReview(result)}).catch(error=>{if(active)setAiReviewError(String(error).slice(0,240))}).finally(()=>{if(active)setAiReviewBusy(false)})
+    setAiReview('');setAiPlan(undefined);setAiReviewError('');setAiReviewBusy(true)
+    void hostedInsightReview(profile,controller.signal).then(result=>{if(active){setAiPlan(result);setAiReview(result.summary)}}).catch(error=>{if(active)setAiReviewError(String(error).slice(0,240))}).finally(()=>{if(active)setAiReviewBusy(false)})
     return()=>{active=false;controller.abort()}
   },[profile?.name,profile?.sheet,profile?.rows,profile?.filters])
   useEffect(()=>{localStorage.setItem('sift-theme',dark?'dark':'light');document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
@@ -218,7 +219,11 @@ function App(){
   const pinFor=(f:Finding):BoardPin=>({id:(profile?.name??'sift')+'/'+(profile?.sheet??'')+'/'+JSON.stringify(profile?.filters??[])+'/'+f.id+'/'+f.title,title:f.title,text:f.description+(scopeCaption?' Scope: '+scopeCaption+'.':''),finding:f})
   const allFindings=profile?.findings.map(pinFor)??[]
   const pickFile=(files:FileList|null)=>{if(files?.[0]) void load({type:'load',file:files[0]})}
-  const shown=page==='Overview'&&profile?storyOrder(profile):profile?.findings
+  const candidates=page==='Overview'&&profile?storyOrder(profile):profile?.findings
+  const shown=aiPlan?.priorities.length&&candidates?[...candidates].sort((a,b)=>{
+    const ax=aiPlan.priorities.findIndex(p=>p.id===a.id),bx=aiPlan.priorities.findIndex(p=>p.id===b.id)
+    return (ax<0?999:ax)-(bx<0?999:bx)
+  }):candidates
   const exportPins=page==='Board'?pins:allFindings
   const cards=shown?.map(f=><FindingCard key={f.id} f={f} dark={dark} story={page==='Overview'} analyst={analyst} onFocus={()=>setCurrent(f)} onFilter={scopeBusy?undefined:filterMarks} pinned={pins.some(p=>p.id===pinFor(f).id)} onPin={()=>pin(pinFor(f))} onAsk={()=>{setCurrent(f);void send('Explain this chart',f)}} onExport={()=>void exportBoard([pinFor(f)],'xlsx').catch(e=>notify(e.message))}/>)
   const commandItems=[...nav.map(n=>({title:'Go to '+n.title,icon:n.icon,run:()=>navigate(n.title)})),{title:'Open a spreadsheet',icon:CloudUpload,run:()=>input.current?.click()},{title:'Toggle '+(analyst?'Simple':'Analyst')+' mode',icon:FlaskConical,run:()=>setAnalyst(!analyst)},{title:'Open assistant',icon:Sparkles,run:openChat}]
@@ -262,7 +267,7 @@ function App(){
           <div className={'page-intro '+(page==='Overview'?'overview-intro':'')}><span className="eyebrow welcome"><span/> {profile.family.toUpperCase()} DATASET</span><div className="section-row profile-heading"><h1>{page==='Overview'?profile.name.replace(/\.(csv|xlsx)$/i,''):'Insights'}</h1><div className="inline-actions">{page==='Overview'&&<HealthChip profile={profile} onClean={()=>navigate('Clean')}/>}<button className="button secondary compact" onClick={()=>input.current?.click()} disabled={!!busy}><Plus size={16}/> Open file</button></div></div>{page==='Insights'&&<p>Review each finding and the evidence behind it.</p>}</div>
           {profile.sampled&&<div className="warning-banner">Preview only. This analysis uses up to the first 2,00,000 readable rows from the loaded portion of your file.</div>}
           {profile.partial&&<div className="warning-banner">Some optional analyses could not finish. The findings below use the analyses that completed.</div>}
-          {page==='Insights'&&<div className="card padded"><div className="section-row"><div><h3>AI insight review</h3><p>{aiReviewBusy?'Reviewing verified charts…':'Chart recommendation, caveat and follow-up from AI.'}</p></div></div>{aiReview&&<p>{aiReview}</p>}{aiReviewError&&<p className="small muted">{aiReviewError}</p>}<p className="small muted">Runs automatically after import. Column names and redacted finding summaries are sent to Groq; raw spreadsheet rows stay in your browser.</p></div>}
+          {page==='Insights'&&<div className="card padded"><h3>AI analysis plan</h3><p>{aiReviewBusy?'Reviewing fields and verified findings…':aiReview||'AI ranks the findings and checks their meaning.'}</p>{aiPlan&&<><div className="ai-plan-grid"><div><h4>Show first</h4>{aiPlan.priorities.map(item=><p key={item.id}><b>{profile.findings.find(f=>f.id===item.id)?.title}</b><br/>{item.why}</p>)}</div><div><h4>Watch-outs</h4>{aiPlan.warnings.map((warning,i)=><p key={i}>{warning}</p>)}<h4>Ask next</h4>{aiPlan.followUps.map((question,i)=><button className="text-button" key={i} onClick={()=>void send(question)}>{question}</button>)}</div></div>{aiPlan.roles.length>0&&<details><summary>How AI interpreted fields</summary><p>{aiPlan.roles.map(item=>item.name+' → '+item.role).join(' · ')}</p></details>}</>}{aiReviewError&&<p className="small muted">{aiReviewError}</p>}<p className="small muted">AI orders existing verified findings. Column names and redacted summaries go to Groq; rows and calculations stay local.</p></div>}
           {page==='Overview'&&<>
             <div className="data-controls"><label>Dataset type <select value={profile.family} disabled={!!busy||scopeBusy||!!profile.filters.length} onChange={e=>void run<Profile>({type:'classify',family:e.target.value as Profile['family']}).then(updateProfile).catch(err=>notify(err.message))}>{families.map(f=><option key={f}>{f}</option>)}</select></label><span className="small muted">{profile.confidence===100?'Set by you':'Detected from columns'}</span>{profile.sheets.length>0&&file&&<label>Sheet <select value={profile.sheet} disabled={!!busy||scopeBusy} onChange={e=>void load({type:'load',file,sheet:e.target.value})}>{profile.sheets.map(s=><option key={s}>{s}</option>)}</select></label>}</div>
             <Scorecard profile={profile} dark={dark} onMetric={setMetric}/>

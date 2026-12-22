@@ -292,3 +292,8 @@
   .evidence-lab .matrix-canvas{height:240px}
   .evidence-tabs{gap:4px}
 }
+.ai-plan-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:18px 0}
+.ai-plan-grid h4{margin:0 0 10px}
+.ai-plan-grid p{margin:0 0 12px;line-height:1.5}
+.ai-plan-grid .text-button{display:block;text-align:left;margin:0 0 10px}
+@media(max-width:700px){.ai-plan-grid{grid-template-columns:1fr}}
