@@ -34,7 +34,7 @@ export function display(input:Cell|undefined):string {
   return String(input)
 }
 export const currency = (n:number) => '₹' + (Math.abs(n)>=1e7 ? fmt(n/1e7)+' Cr' : Math.abs(n)>=1e5 ? fmt(n/1e5)+' L' : fmt(n))
-export const moneyColumn = (s:string) => /revenue|salary|sales|price|cost|amount|balance|profit|income|spend/i.test(s)
+export const moneyColumn = (s:string) => /revenue|salary|sales|price|cost|amount|balance|profit|income|spend|ctc|package|stipend/i.test(s)
 export const label = (s:string) => s.replaceAll('_',' ')
 const castNumber = (s:string) => "try_cast(replace(replace(trim("+ident(s)+"), '₹', ''), ',', '') AS DOUBLE)"
 export const numberExpr = (s:string) => 'CASE WHEN isfinite('+castNumber(s)+') THEN '+castNumber(s)+' END'

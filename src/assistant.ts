@@ -197,3 +197,17 @@ export async function aiExplanation(key:string, profile?:Profile, finding?:Findi
   if(/\d/.test(result)) throw new Error('AI returned a numeric claim. Ask the local assistant for a calculated result.')
   return result
 }
+
+export async function aiInsightReview(key:string, profile:Profile, signal?:AbortSignal):Promise<string>{
+  const findings=profile.findings.slice(0,8).map(f=>({id:f.id,title:f.title,chart:f.chart,method:f.method,records:f.rows.length}))
+  const payload={
+    task:'Review these locally calculated findings as a data analyst. In 80 words or fewer, identify the most decision-useful chart, explain one important caveat, and suggest one follow-up question. Only cite titles and numbers supplied here. Never invent a result or causal explanation. If the field meanings are ambiguous, say so.',
+    dataset:{rows:profile.rows,sampled:profile.sampled,sheet:profile.sheet,columns:profile.columns.map(c=>({name:c.name,kind:c.kind,missing:c.missing})),findings},
+  }
+  const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:JSON.stringify(payload)}],max_tokens:180})})
+  if(!response.ok)throw new Error('AI review failed. Check your key and connection.')
+  const data=await response.json()
+  const result=data.choices?.[0]?.message?.content
+  if(typeof result!=='string'||!result.trim())throw new Error('AI returned an empty review.')
+  return result.trim()
+}

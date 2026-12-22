@@ -19,7 +19,7 @@ export async function plan(query:Query, columns:Column[], count:number, duplicat
   const unit = primary ? label(primary.name) : 'rows'
   const format = primary && formatFor(primary)
   const show = format==='money' ? currency : fmt
-  const aggregate = primary && /salary|rating|satisfaction|score/i.test(primary.name) ? 'avg' : 'sum'
+  const aggregate = primary && /salary|rating|satisfaction|score|ctc|package|stipend|price/i.test(primary.name) ? 'avg' : 'sum'
   const summary = aggregate==='avg' ? 'Average' : 'Total'
   const descriptive = count>=30 ? 'Descriptive' : 'Small sample'
   if(date){
