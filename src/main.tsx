@@ -9,7 +9,7 @@ import './styles.css'
 import './studio.css'
 import { run } from './engine'
 import { type Profile, type Finding, type Request, type Kpi, type Progress, families, fmt, label } from './model'
-import { aiExplanation, aiInsightReview, answer, glossary, streamAnswer } from './assistant'
+import { answer, glossary, streamAnswer } from './assistant'
 import { hostedInsightReview } from './hosted-ai'
 import { type Question } from './question-plan'
 import { AssistantStudio, turnScope, type ChatTurn } from './assistant-studio'
@@ -59,7 +59,6 @@ function App(){
   const [dialog,setDialog]=useState<'commands'|'guide'|'settings'|null>(null)
   const [guide,setGuide]=useState(0)
   const [command,setCommand]=useState('')
-  const [key,setKey]=useState('')
   const [aiReview,setAiReview]=useState('')
   const [aiReviewBusy,setAiReviewBusy]=useState(false)
   const [aiReviewError,setAiReviewError]=useState('')
@@ -86,11 +85,6 @@ function App(){
     void hostedInsightReview(profile,controller.signal).then(result=>{if(active)setAiReview(result)}).catch(error=>{if(active)setAiReviewError(String(error).slice(0,240))}).finally(()=>{if(active)setAiReviewBusy(false)})
     return()=>{active=false;controller.abort()}
   },[profile?.name,profile?.sheet,profile?.rows,profile?.filters])
-  async function reviewInsights(){
-    if(!key||!profile)return
-    setAiReviewBusy(true)
-    try{setAiReview(await aiInsightReview(key,profile))}catch(e){notify((e as Error).message)}finally{setAiReviewBusy(false)}
-  }
   useEffect(()=>{localStorage.setItem('sift-theme',dark?'dark':'light');document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
   useEffect(()=>{
     void run({type:'prepare'}).catch(()=>{})
@@ -166,10 +160,7 @@ function App(){
     const scope=explainsSnapshot?turnScope(source):scopeCaption??''
     setChatBusy(true);setStreamId(id);openChat();setMessages(m=>[...m,{id,prompt,scope,revision:revision.current,target}])
     try{
-      const explainWithAI=prompt==='Explain this result with AI'&&!!source?.response?.intent
-      const response=(prompt==='Suggest a next step with AI'||explainWithAI) && key
-        ? {text:await aiExplanation(key,source&&source.revision!==revision.current?undefined:profile,f,controller.signal,explainWithAI?source?.response:undefined),method:'Optional AI commentary based on schema and aggregate metadata. DuckDB calculates the numbers.'}
-        : await answer(prompt,profile,f,{previous:source?.response?.intent??previous.current,canPin:!!target})
+      const response=await answer(prompt,profile,f,{previous:source?.response?.intent??previous.current,canPin:!!target})
       await streamAnswer(response.text,partial=>setMessages(m=>m.map(x=>x.id===id?{...x,partial}:x)),controller.signal)
       if(!controller.signal.aborted){
         if('intent' in response&&response.intent)previous.current=response.intent
@@ -271,7 +262,7 @@ function App(){
           <div className={'page-intro '+(page==='Overview'?'overview-intro':'')}><span className="eyebrow welcome"><span/> {profile.family.toUpperCase()} DATASET</span><div className="section-row profile-heading"><h1>{page==='Overview'?profile.name.replace(/\.(csv|xlsx)$/i,''):'Insights'}</h1><div className="inline-actions">{page==='Overview'&&<HealthChip profile={profile} onClean={()=>navigate('Clean')}/>}<button className="button secondary compact" onClick={()=>input.current?.click()} disabled={!!busy}><Plus size={16}/> Open file</button></div></div>{page==='Insights'&&<p>Review each finding and the evidence behind it.</p>}</div>
           {profile.sampled&&<div className="warning-banner">Preview only. This analysis uses up to the first 2,00,000 readable rows from the loaded portion of your file.</div>}
           {profile.partial&&<div className="warning-banner">Some optional analyses could not finish. The findings below use the analyses that completed.</div>}
-          {page==='Insights'&&<div className="card padded"><div className="section-row"><div><h3>AI insight review</h3><p>{aiReviewBusy?'Reviewing verified charts…':'Chart recommendation, caveat and follow-up from AI.'}</p></div>{key&&<button className="button secondary" disabled={aiReviewBusy} onClick={()=>void reviewInsights()}>Review with personal key</button>}</div>{aiReview&&<p>{aiReview}</p>}{aiReviewError&&<p className="small muted">{aiReviewError}</p>}<p className="small muted">Runs automatically after import. Column names and finding summaries are sent to OpenAI; raw spreadsheet rows stay in your browser.</p></div>}
+          {page==='Insights'&&<div className="card padded"><div className="section-row"><div><h3>AI insight review</h3><p>{aiReviewBusy?'Reviewing verified charts…':'Chart recommendation, caveat and follow-up from AI.'}</p></div></div>{aiReview&&<p>{aiReview}</p>}{aiReviewError&&<p className="small muted">{aiReviewError}</p>}<p className="small muted">Runs automatically after import. Column names and finding summaries are sent to OpenAI; raw spreadsheet rows stay in your browser.</p></div>}
           {page==='Overview'&&<>
             <div className="data-controls"><label>Dataset type <select value={profile.family} disabled={!!busy||scopeBusy||!!profile.filters.length} onChange={e=>void run<Profile>({type:'classify',family:e.target.value as Profile['family']}).then(updateProfile).catch(err=>notify(err.message))}>{families.map(f=><option key={f}>{f}</option>)}</select></label><span className="small muted">{profile.confidence===100?'Set by you':'Detected from columns'}</span>{profile.sheets.length>0&&file&&<label>Sheet <select value={profile.sheet} disabled={!!busy||scopeBusy} onChange={e=>void load({type:'load',file,sheet:e.target.value})}>{profile.sheets.map(s=><option key={s}>{s}</option>)}</select></label>}</div>
             <Scorecard profile={profile} dark={dark} onMetric={setMetric}/>
@@ -290,7 +281,7 @@ function App(){
       </div>
     </main>
     <AssistantStudio hidden={!chat} profile={profile} finding={current} dark={dark} mobile={mobileChat} wide={chatWide}
-      active={!!streamId} locked={chatBusy||!!busy||scopeBusy||editBusy} allowAI={!!key} turns={messages} pins={pins}
+      active={!!streamId} locked={chatBusy||!!busy||scopeBusy||editBusy} allowAI={false} turns={messages} pins={pins}
       close={()=>{setChat(false);setMobileChat(false)}} widen={()=>setChatWide(!chatWide)} clearFinding={()=>setCurrent(undefined)}
       send={(prompt,source)=>void send(prompt,source?.response?.chart??current,source)} stop={()=>stream.current?.abort()}
       confirm={turn=>void confirmAction(turn)} dismiss={turn=>finishAction(turn.id,'dismissed')} pin={turn=>pin(pinFromTurn(turn))}
@@ -301,7 +292,7 @@ function App(){
     {metric&&<Modal title={metric.title} onClose={()=>setMetric(undefined)}><div className="metric-inspector"><strong>{metricValue(metric)}</strong><p>{metric.method}</p>{metric.change&&<p>Change compares {metric.change.period} with {metric.change.previous}. The latest month may be incomplete.</p>}<details className="work" open><summary>DuckDB SQL</summary><pre>{[metric.sql,metric.trendSql].filter(Boolean).join(';\n\n')}</pre></details><button className="button secondary" onClick={()=>{setMetric(undefined);void send(metric.question)}}><Sparkles size={15}/> Ask about this metric</button></div></Modal>}
     {dialog==='commands'&&<Modal title="Command palette" onClose={()=>setDialog(null)}><label className="command-search"><Search size={18}/><input autoFocus value={command} placeholder="Find an action…" onChange={e=>setCommand(e.target.value)} onKeyDown={e=>{const first=commandItems.find(c=>c.title.toLowerCase().includes(command.toLowerCase()));if(e.key==='Enter'&&first){setDialog(null);first.run()}}}/></label><div className="command-list">{commandItems.filter(c=>c.title.toLowerCase().includes(command.toLowerCase())).map(c=><button key={c.title} onClick={()=>{setDialog(null);c.run()}}><c.icon size={17}/>{c.title}<ChevronRight size={16}/></button>)}</div></Modal>}
     {dialog==='guide'&&<Modal title="Quick tour" onClose={()=>setDialog(null)}><div className="guide"><div className="upload-icon">{(() => {const Icon=tips[guide].icon;return <Icon size={26}/>})()}</div><h3>{tips[guide].title}</h3><p>{tips[guide].text}</p><div className="section-row"><span className="small muted">Step {guide+1} of {tips.length}</span><div className="inline-actions"><button className="button secondary" onClick={()=>setDialog(null)}>Skip</button><button className="button primary" onClick={()=>guide===2?setDialog(null):setGuide(guide+1)}>{guide===2?'Done':'Next'}<ArrowRight size={16}/></button></div></div></div></Modal>}
-    {dialog==='settings'&&<Modal title="Settings" onClose={()=>setDialog(null)}><div className="settings-section section-row"><div><b>Appearance</b><p className="small muted">Choose your workspace theme.</p></div><button className="button secondary" onClick={()=>setDark(!dark)}>{dark?<Sun size={17}/>:<Moon size={17}/>} {dark?'Light':'Dark'} mode</button></div><div className="settings-section"><b>Optional AI commentary</b><p className="small muted">The AI buttons send OpenAI column types, counts and result metadata. Your key is held for this session. Questions, SQL and result values stay local.</p><label className="key-label">OpenAI API key<input type="password" autoComplete="off" value={key} placeholder="Paste an API key" onChange={e=>setKey(e.target.value.trim())}/></label>{key&&<button className="text-button" onClick={()=>setKey('')}>Remove key</button>}</div><details className="work"><summary>Analytics glossary</summary>{Object.entries(glossary).map(([term,text])=><p key={term}><b>{term}</b> — {text}</p>)}</details></Modal>}
+    {dialog==='settings'&&<Modal title="Settings" onClose={()=>setDialog(null)}><div className="settings-section section-row"><div><b>Appearance</b><p className="small muted">Choose your workspace theme.</p></div><button className="button secondary" onClick={()=>setDark(!dark)}>{dark?<Sun size={17}/>:<Moon size={17}/>} {dark?'Light':'Dark'} mode</button></div><div className="settings-section"><b>AI insight review</b><p className="small muted">Sift reviews verified findings automatically. The project owner configures OpenAI on the server; visitors do not need a key.</p></div><details className="work"><summary>Analytics glossary</summary>{Object.entries(glossary).map(([term,text])=><p key={term}><b>{term}</b> — {text}</p>)}</details></Modal>}
   </div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
