@@ -314,7 +314,9 @@ if (params.get('case') === 'quash') {
 } else {
   root.render(<App/>)
 }
-if(import.meta.env.PROD && 'serviceWorker' in navigator){
+const isQuashEntry = params.get('case') === 'quash' || params.get('dataset') === 'quash'
+// The offline install fetches the same large WASM asset as the Quash startup query.
+if(import.meta.env.PROD && !isQuashEntry && 'serviceWorker' in navigator){
   window.addEventListener('load',()=>void navigator.serviceWorker.register('./offline-worker.js').catch(()=>{}),{once:true})
 }
 if(import.meta.env.MODE==='test'){
