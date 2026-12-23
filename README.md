@@ -14,6 +14,10 @@ npm run preview
 
 Open the local URL printed by Vite. Use `npm run dev` for development. Retail sales, People analytics, and Customer feedback are available from the first screen. Six CSV fixtures are in [data](data/).
 
+## Quash GTM Intelligence
+
+Open `/?case=quash` on the case-study branch. Visit [the case study](docs/QUASH.md) for the research, SQL workflow and separate preview instructions.
+
 ## Screenshots
 
 ![Executive summary with the Retail sales sample](docs/screenshots/phase-b/1440-overview.png)

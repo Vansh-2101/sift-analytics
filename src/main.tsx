@@ -88,7 +88,13 @@ function App(){
   },[profile?.name,profile?.sheet,profile?.rows,profile?.filters])
   useEffect(()=>{localStorage.setItem('sift-theme',dark?'dark':'light');document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
   useEffect(()=>{
-    void run({type:'prepare'}).catch(()=>{})
+    if (new URLSearchParams(location.search).get('dataset') === 'quash') {
+      void Promise.all([import('./quash/accounts'), import('./quash/model')])
+        .then(([{accounts}, {accountCsv}]) => load({type:'load', file:new File([accountCsv(accounts)],'Quash account research.csv',{type:'text/csv'})}))
+        .catch(() => setError('Unable to open the Quash account research dataset.'))
+    } else {
+      void run({type:'prepare'}).catch(()=>{})
+    }
   },[])
   useEffect(()=>{
     void readBoard().then(saved=>{
@@ -300,7 +306,14 @@ function App(){
     {dialog==='settings'&&<Modal title="Settings" onClose={()=>setDialog(null)}><div className="settings-section section-row"><div><b>Appearance</b><p className="small muted">Choose your workspace theme.</p></div><button className="button secondary" onClick={()=>setDark(!dark)}>{dark?<Sun size={17}/>:<Moon size={17}/>} {dark?'Light':'Dark'} mode</button></div><div className="settings-section"><b>AI insight review</b><p className="small muted">Sift reviews verified findings automatically. The project owner configures Groq on the server; visitors do not need a key.</p></div><details className="work"><summary>Analytics glossary</summary>{Object.entries(glossary).map(([term,text])=><p key={term}><b>{term}</b> — {text}</p>)}</details></Modal>}
   </div>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+const params = new URLSearchParams(location.search)
+const root = createRoot(document.getElementById('root')!)
+if (params.get('case') === 'quash') {
+  document.title = 'Quash GTM Intelligence · Sift'
+  void import('./quash/Quash').then(({ default: Quash }) => root.render(<Quash/>))
+} else {
+  root.render(<App/>)
+}
 if(import.meta.env.PROD && 'serviceWorker' in navigator){
   window.addEventListener('load',()=>void navigator.serviceWorker.register('./offline-worker.js').catch(()=>{}),{once:true})
 }
