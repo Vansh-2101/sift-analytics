@@ -23,8 +23,8 @@ function Sparkline({kpi,dark}:{kpi:Kpi;dark:boolean}){
     const ink=getComputedStyle(node).color
     context.clearRect(0,0,w,h)
     const fade=context.createLinearGradient(0,0,0,h)
-    fade.addColorStop(0,dark?'rgba(176,149,255,.29)':'rgba(102,64,241,.20)')
-    fade.addColorStop(1,'rgba(102,64,241,0)')
+    fade.addColorStop(0,dark?'rgba(132,227,202,.27)':'rgba(8,127,120,.20)')
+    fade.addColorStop(1,'rgba(8,127,120,0)')
     context.beginPath()
     coords.forEach(([x,y],i)=>i?context.lineTo(x,y):context.moveTo(x,y))
     context.lineTo(coords.at(-1)![0],h);context.lineTo(coords[0][0],h);context.closePath()
