@@ -26,7 +26,16 @@ self.addEventListener('fetch', event => {
   const navigation = event.request.mode === 'navigate' && (requested.pathname === appRoot.pathname || requested.pathname === new URL(index).pathname)
   if (!navigation && !files.some(file => new URL(file,appRoot).href === requested.href)) return
   event.respondWith((async () => {
-    const cached = await (await caches.open(cacheName)).match(navigation ? index : requested.href,{ignoreVary:true})
-    return cached || fetch(event.request)
+    const cache = await caches.open(cacheName)
+    if (navigation) {
+      try {
+        const fresh = await fetch(event.request,{cache:'no-store'})
+        if (fresh.ok) await cache.put(index,fresh.clone())
+        return fresh
+      } catch {
+        return (await cache.match(index,{ignoreVary:true})) || Response.error()
+      }
+    }
+    return (await cache.match(requested.href,{ignoreVary:true})) || fetch(event.request)
   })())
 })
